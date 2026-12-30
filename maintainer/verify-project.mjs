@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { stageRelease } from './build-release.mjs';
+import { assertReleaseManifest } from '../bin/verify-release.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const temporary = await mkdtemp(join(tmpdir(), 'quota-release-test-'));
@@ -17,7 +18,10 @@ function verify(expected, pattern, project = false) {
   if (pattern) assert.match(result.stderr, pattern);
 }
 try {
-  await stageRelease(staged);
+  const manifest = await stageRelease(staged);
+  assert.equal(manifest.runtimeProtocolVersion, 2);
+  assert.equal(manifest.files.some(entry => entry.path === 'bin/user-assistant.mjs'), false);
+  for (const version of [undefined, 1, 3]) assert.throws(() => assertReleaseManifest({ ...manifest, runtimeProtocolVersion: version }), /协议版本/);
   for (const name of ['.DS_Store', '.gitignore']) await writeFile(join(staged, name), 'local');
   for (const name of ['backups', '.codegraph', '.codex', '.projectmem']) await mkdir(join(staged, name));
   verify(0);

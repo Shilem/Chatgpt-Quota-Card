@@ -1,10 +1,10 @@
 {
-  "releaseVersion": "26.1007.21159",
-  "releaseRevision": 4,
+  "releaseVersion": "26.1212.21740",
+  "releaseRevision": 24,
   "targetClient": {
     "bundleIdentifier": "com.openai.codex",
-    "version": "26.1007.21159",
-    "build": "20052"
+    "version": "26.1212.21740",
+    "build": "41015"
   },
   "patchMarker": "codex-quota-card-patch:v8",
   "platform": "macOS",
@@ -13,8 +13,8 @@
   "files": [
     {
       "path": "AGENTS.md",
-      "size": 9793,
-      "sha256": "42c98daf5af8154301bef405c7cc66a716633a037c896c18b645842b51c61c7d"
+      "size": 10095,
+      "sha256": "da0005f5b51529917c446b0d4b220b4b724f436b13f12dc8dfe3a747ce075427"
     },
     {
       "path": "CLAUDE.md",
@@ -28,13 +28,13 @@
     },
     {
       "path": "README.md",
-      "size": 6218,
-      "sha256": "9f8481cd5ee1ed1ee521abce3c2d23cec983b71a4c6b54ab583139e2923da3f8"
+      "size": 3021,
+      "sha256": "c9a7331f318691461a3b666211c5c926b3d69ecbb3936c5d59cb214f3ab7f6f0"
     },
     {
       "path": "应用企业月额度卡片.command",
-      "size": 3863,
-      "sha256": "471bbbc05082049caa6619d0b7f93288326c9030ed04fc1a8d4bb31d8f6747b9"
+      "size": 6074,
+      "sha256": "8ea971e0e618a826e653f910a5ce4a5a80d830e102840b34255a7700cf40788a"
     },
     {
       "path": "恢复额度卡片备份.command",
@@ -43,23 +43,19 @@
     },
     {
       "path": "bin/launcher-common.zsh",
-      "size": 3778,
-      "sha256": "04548b50ad09a7daf908840a97dac393b8cc405aba1f8cab094011bdb33c7514"
+      "size": 5047,
+      "sha256": "f97006e92fd9896a931934484316adddc089b478ff2513d0d4d5f4b9bba1ade5"
     },
     {
       "path": "bin/patch-codex-quota-card.mjs",
-      "size": 84208,
-      "sha256": "c7c3dbf2c175786c6a2c632bdf697f4862df61ad7d726719ec5b2552f7dac75f"
+      "size": 112934,
+      "sha256": "284d40567aa3cbc4f8d4860b97eb422d5dab8b1e2a4fd59f821fb8af8bec84b9"
     },
     {
       "path": "bin/verify-release.mjs",
-      "size": 4518,
-      "sha256": "7c318ec3e23979a2855cfe5777422e15888409916db2f6bc7ba29a71c26ff7be"
-    },
-    {
-      "path": "bin/user-assistant.mjs",
-      "size": 36474,
-      "sha256": "22ea64cd94ce41a96e56ae9c50dbb43c5cd2d28eaa6332b410229691c20da3f9"
+      "size": 5153,
+      "sha256": "d45a4d183c8502391c51be26e43b409e0cbefb6f6af40f39f9fe73754150f9e8"
     }
-  ]
+  ],
+  "runtimeProtocolVersion": 2
 }

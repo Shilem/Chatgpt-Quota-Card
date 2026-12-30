@@ -97,6 +97,43 @@ print_backup_storage() {
   printf "  %sℹ%s 已有备份：%s 份，占用 %s\n" "$style_blue" "$style_reset" "$backup_count" "$backup_size"
 }
 
+inspect_target_client_pids() {
+  local processes line pattern='^[[:space:]]*([0-9]+)[[:space:]]+([0-9]+)[[:space:]]+(.+)$'
+  processes="$(/bin/ps -ww -axo uid=,pid=,comm=)" || return 1
+  for line in "${(@f)processes}"; do
+    if [[ "$line" =~ "$pattern" ]]; then
+      if [[ "${match[1]}" == "$EUID" && "${match[3]}" == "$app_path/Contents/"* ]]; then
+        print -r -- "${match[2]}"
+      fi
+    fi
+  done
+  return 0
+}
+
+force_quit_target_client() {
+  local targets current target attempt
+  targets="$(inspect_target_client_pids)" || return 1
+  for target in "${(@f)targets}"; do
+    [[ -n "$target" ]] || continue
+    # 每次发送信号前重新确认 PID 仍属于当前用户的目标应用。
+    current="$(inspect_target_client_pids)" || return 1
+    if (( ${${(@f)current}[(Ie)$target]} )); then
+      print -r -- "强制结束目标客户端进程 PID $target"
+      if ! kill -KILL -- "$target"; then
+        current="$(inspect_target_client_pids)" || return 1
+        (( ${${(@f)current}[(Ie)$target]} )) && return 1
+      fi
+    fi
+  done
+  for attempt in {1..10}; do
+    current="$(inspect_target_client_pids)" || return 1
+    [[ -z "$current" ]] && return 0
+    sleep 1
+  done
+  echo "强制退出后仍检测到目标客户端进程。"
+  return 1
+}
+
 print_banner() {
   local title="$1"
   printf "%s%s━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%s\n" "$style_bold" "$style_blue" "$style_reset"

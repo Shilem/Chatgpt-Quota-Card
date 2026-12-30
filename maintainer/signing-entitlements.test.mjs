@@ -1,10 +1,38 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, copyFile, writeFile, rm, readFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, copyFile, writeFile, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { sanitizedEntitlements, signNativeModule } from '../bin/patch-codex-quota-card.mjs';
+import { inspectNativeSigningTargets, sanitizedEntitlements, signNativeModule } from '../bin/patch-codex-quota-card.mjs';
+
+test('Aperitif 动态库属于显式原生库签名目标', async () => {
+  const app = await mkdtemp(join(tmpdir(), 'quota-aperitif-target-'));
+  const relative = 'Contents/Frameworks/Codex Framework.framework/Versions/Current/Libraries/libaperitif.dylib';
+  try {
+    const library = join(app, relative);
+    await mkdir(dirname(library), { recursive: true });
+    await writeFile(library, '');
+    assert.deepEqual(inspectNativeSigningTargets(app), [relative]);
+  } finally { await rm(app, { recursive: true, force: true }); }
+});
+
+test('关联域名权限在临时重签时移除，隔离可执行文件可启动', { skip: process.platform !== 'darwin' }, async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'quota-associated-signing-'));
+  try {
+    const target = join(directory, 'quota-associated-fixture');
+    const source = join(directory, 'source.plist');
+    execFileSync('/usr/bin/clang', ['-x', 'c', '-', '-o', target], { input: 'int main(void) { return 0; }' });
+    await writeFile(source, '<?xml version="1.0"?><plist version="1.0"><dict><key>com.apple.developer.associated-domains</key><array><string>applinks:chatgpt.com</string></array><key>com.apple.security.cs.allow-jit</key><true/></dict></plist>');
+    execFileSync('/usr/bin/codesign', ['--force', '--sign', '-', '--entitlements', source, target]);
+    const sanitized = await sanitizedEntitlements(target, directory, 'associated');
+    assert.doesNotMatch(await readFile(sanitized, 'utf8'), /com\.apple\.developer\.associated-domains/);
+    execFileSync('/usr/bin/codesign', ['--force', '--sign', '-', '--entitlements', sanitized, target]);
+    assert.doesNotMatch(execFileSync('/usr/bin/codesign', ['-d', '--entitlements', ':-', target], { encoding: 'utf8' }), /com\.apple\.developer\.associated-domains/);
+    execFileSync('/usr/bin/codesign', ['--verify', '--strict', target]);
+    execFileSync(target, [], { timeout: 10000 });
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
 
 test('真实签名权限清理移除通信通知权限，保留JIT和网络权限', { skip: process.platform !== 'darwin' }, async () => {
   const directory = await mkdtemp(join(tmpdir(), 'quota-signing-test-'));

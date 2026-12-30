@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, realpath, readdir, writeFile, open } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, readdir, writeFile, open, lstat } from 'node:fs/promises';
 import { dirname, join, resolve, relative, isAbsolute, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
@@ -9,7 +9,17 @@ import { setTimeout as delay } from 'node:timers/promises';
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const PATCHER = join(ROOT, 'bin/patch-codex-quota-card.mjs');
 const FRAMEWORK = 'Contents/Frameworks/Codex Framework.framework/Versions/Current/Codex Framework';
+const CONTENT_FILES = ['Contents/Resources/app.asar', 'Contents/Info.plist'];
+const WEBVIEW_ASAR = 'Contents/Resources/webview.asar';
 export const OFFICIAL_REQUIREMENT = '=anchor apple generic and identifier "com.openai.codex" and certificate leaf[subject.OU] = "2DC432GLL2"';
+export async function inspectToolFingerprint(root) {
+  const hash = createHash('sha256');
+  for (const path of ['release-manifest.json', 'bin/verify-release.mjs', 'maintainer/validate-client.mjs', 'maintainer/review-amfi.mjs']) {
+    const bytes = await readFile(join(root, path));
+    hash.update(`${path}\0${bytes.length}\0`).update(bytes);
+  }
+  return hash.digest('hex');
+}
 export function assertAmfiLog(log) {
   if (/denied|disallow|restricted entitlement|invalid signature|constraint violation|failed fatally/i.test(log)) throw new Error('路径关联的 AMFI 日志包含拒绝或权限约束记录');
 }
@@ -62,8 +72,16 @@ export function assertStatus(output, expected) {
   if (statuses.length !== 1 || statuses[0] !== expected) throw new Error(`状态应为 ${expected}，实际 ${statuses.join(', ') || '缺失'}`);
 }
 async function snapshot(app) {
+  const files = [...CONTENT_FILES, FRAMEWORK];
+  try {
+    const archive = await lstat(join(app, WEBVIEW_ASAR));
+    if (!archive.isFile()) throw new Error('webview.asar 必须是普通文件');
+    files.push(WEBVIEW_ASAR);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
   const result = {};
-  for (const path of ['Contents/Resources/app.asar', 'Contents/Info.plist', FRAMEWORK]) {
+  for (const path of files) {
     result[path] = createHash('sha256').update(await readFile(join(app, path))).digest('hex');
   }
   return result;
@@ -85,6 +103,8 @@ export async function validateClient(options) {
   const app = join(workspace, 'Client.app');
   const report = {
     schemaVersion: 1, startedAt: new Date().toISOString(), source, app,
+    validationUid: process.getuid(),
+    toolFingerprint: await inspectToolFingerprint(ROOT),
     launchRequested: options.launch, steps: [],
     manualChecks: ['卡片位置与收起态', '真实账户额度、单位及刷新', '钥匙串与登录交互'],
   };
@@ -190,7 +210,7 @@ export async function validateClient(options) {
           await patch('restore', 'restore', ['--backup', backup]);
           assertStatus(await patch('restored', 'check'), 'ready');
           const restored = await snapshot(app);
-          if (restored['Contents/Resources/app.asar'] !== original['Contents/Resources/app.asar'] || restored['Contents/Info.plist'] !== original['Contents/Info.plist']) throw new Error('恢复内容与原始快照不一致');
+          if ([...CONTENT_FILES, WEBVIEW_ASAR].some(path => restored[path] !== original[path])) throw new Error('恢复内容与原始快照不一致');
           return { contentRestored: true, officialSignatureRestored: false };
         });
       } catch (error) { failure ??= error; }
